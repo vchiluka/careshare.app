@@ -3,6 +3,7 @@ import { signInAsStaff, startStaffVerification } from "@/app/actions";
 import { Notice } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/domain/labels";
 import { describeIdentityProviders } from "@/lib/integrations/identity";
+import { demoAllowed } from "@/lib/env";
 import { getStaffSession } from "@/lib/session";
 import { getRepository } from "@/lib/store";
 
@@ -40,30 +41,35 @@ export default async function StaffSignIn({ searchParams }: PageProps<"/clinic/s
                 <input name="email" type="email" placeholder="you@clinic.org" />
               </label>
               <button className="btn btn-primary mt-3 w-full">Sign in with {p.displayName}</button>
-              <div className="text-xs text-ink-3 mt-2">{p.mode === "mock" ? "Demo mode: a stand-in page plays the vendor." : "Live sandbox."}</div>
+              {demoAllowed() && <div className="text-xs text-ink-3 mt-2">{p.mode === "mock" ? "Demo mode: a stand-in page plays the vendor." : "Live sandbox."}</div>}
             </form>
           ),
         )}
       </div>
 
-      <h2 className="mt-10">Demo: pick a role at {sites[0]?.orgName}</h2>
-      <p className="text-sm text-ink-2 mt-1">Stands in for the clinic&rsquo;s single sign-on. Dr. Pannell is the administrator.</p>
-      <div className="mt-4 space-y-2">
-        {staff.filter((s) => s.status !== "disabled").map((s) => (
-          <form key={s.id} action={signInAsStaff} className="card flex items-center justify-between py-3">
-            <input type="hidden" name="staffId" value={s.id} />
-            <div>
-              <div className="font-semibold">{s.name}</div>
-              <div className="text-sm text-ink-3">
-                {roleLabel[s.role]} · {s.credentials} · {sites.find((x) => x.id === s.siteId)?.town}
-                {s.isAdmin ? " · admin" : ""}
-                {s.status === "pending" ? " · pending approval" : ""}
-              </div>
-            </div>
-            <button className="btn btn-secondary">Continue</button>
-          </form>
-        ))}
-      </div>
+      {/* The role picker names staff. Synthetic walkthrough only; the action refuses it too. */}
+      {demoAllowed() && (
+        <>
+          <h2 className="mt-10">Demo: pick a role at {sites[0]?.orgName}</h2>
+          <p className="text-sm text-ink-2 mt-1">Stands in for the clinic&rsquo;s single sign-on. Dr. Pannell is the administrator.</p>
+          <div className="mt-4 space-y-2">
+            {staff.filter((s) => s.status !== "disabled").map((s) => (
+              <form key={s.id} action={signInAsStaff} className="card flex items-center justify-between py-3">
+                <input type="hidden" name="staffId" value={s.id} />
+                <div>
+                  <div className="font-semibold">{s.name}</div>
+                  <div className="text-sm text-ink-3">
+                    {roleLabel[s.role]} · {s.credentials} · {sites.find((x) => x.id === s.siteId)?.town}
+                    {s.isAdmin ? " · admin" : ""}
+                    {s.status === "pending" ? " · pending approval" : ""}
+                  </div>
+                </div>
+                <button className="btn btn-secondary">Continue</button>
+              </form>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

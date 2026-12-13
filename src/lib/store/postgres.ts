@@ -29,6 +29,7 @@
 import type { PoolClient } from "pg";
 import type { AuditEntry, CaregiverAccount, Household, StaffUser } from "@/lib/domain/types";
 import { GENESIS, auditHash } from "@/lib/db/audit-hash";
+import { clockDate } from "@/lib/env";
 import { pool, withTenant } from "@/lib/db/client";
 import { pendingMigrations, schemaVersion } from "@/lib/db/migrate";
 import { currentTenantId } from "@/lib/tenant";
@@ -82,7 +83,7 @@ export function createPostgresRepository(): Repository {
   return {
     driver: "postgres",
     async asOf() {
-      return process.env.DEMO_AS_OF ?? seed.asOf ?? new Date().toISOString().slice(0, 10);
+      return clockDate(seed.asOf);
     },
     async localities() {
       return seed.localities;

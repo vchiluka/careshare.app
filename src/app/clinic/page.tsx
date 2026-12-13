@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { resetDemo } from "@/app/actions";
+import { demoAllowed } from "@/lib/env";
 import { Pill, Section, Stat, TierPill, severityTone } from "@/components/ui";
 import { fmtDate } from "@/lib/engine";
 import { requireClinic } from "@/lib/services/clinic-context";
@@ -24,9 +25,11 @@ export default async function ClinicToday() {
     <div>
       <div className="flex items-baseline justify-between">
         <h1>Today, {fmtDate(asOf)}</h1>
-        <form action={resetDemo}>
-          <button className="btn btn-quiet text-xs">Reset demo data</button>
-        </form>
+        {demoAllowed() && (
+          <form action={resetDemo}>
+            <button className="btn btn-quiet text-xs">Reset demo data</button>
+          </form>
+        )}
       </div>
       <p className="mt-1 text-ink-2">What the care team should touch today, across every household the clinic looks after.</p>
 

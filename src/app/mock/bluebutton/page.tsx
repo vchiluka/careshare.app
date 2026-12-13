@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { demoAllowed } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 /** Stand-in for Medicare.gov's Blue Button 2.0 authorization screen. */
 export default async function MockBlueButton({ searchParams }: PageProps<"/mock/bluebutton">) {
+  if (!demoAllowed()) notFound();
   const sp = await searchParams;
   const state = String(sp.state ?? "");
   const cb = `/api/medicare/callback?state=${encodeURIComponent(state)}`;

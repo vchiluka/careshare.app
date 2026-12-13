@@ -20,6 +20,8 @@ import { getEhrAdapter } from "@/lib/integrations/fhir";
 import { getIdentityProvider } from "@/lib/integrations/identity";
 import { getSmsAdapter } from "@/lib/integrations/sms";
 import { clearCaregiverSession, clearStaffSession, getCaregiverSession, getStaffSession, setCaregiverSession, setFlowSession, setStaffSession } from "@/lib/session";
+import { demoAllowed } from "@/lib/env";
+import { log } from "@/lib/log";
 import { getRepository } from "@/lib/store";
 
 const repo = () => getRepository();
@@ -85,9 +87,22 @@ async function refreshEscalations(id: string) {
   });
 }
 
+/**
+ * The pickers and the reset exist for the synthetic walkthrough. Where records are real they are
+ * refused here, in the action, so hiding the button is never the only control.
+ */
+async function refuseDemoAction(action: string, back?: string): Promise<boolean> {
+  if (demoAllowed()) return false;
+  log.warn("demo.refused", { action });
+  await repo().audit({ actor: "system", action: "demo.refused", reference: action });
+  if (back) redirect(back);
+  return true;
+}
+
 // ---------------- Caregiver: session ----------------
 
 export async function signInAsCaregiver(fd: FormData) {
+  await refuseDemoAction("signInAsCaregiver", "/care");
   const caregiverId = str(fd, "caregiverId");
   const householdId = str(fd, "householdId");
   const h = await repo().household(householdId);
@@ -204,6 +219,7 @@ export async function completeRegistration(fd: FormData) {
 }
 
 export async function signInAsAccount(fd: FormData) {
+  await refuseDemoAction("signInAsAccount", "/care");
   const accountId = str(fd, "accountId");
   const a = await repo().account(accountId);
   if (!a) redirect("/care");
@@ -658,6 +674,7 @@ export async function joinWithInvite(fd: FormData) {
 // ---------------- Staff: session ----------------
 
 export async function signInAsStaff(fd: FormData) {
+  await refuseDemoAction("signInAsStaff", "/clinic/sign-in");
   const staffId = str(fd, "staffId");
   const staff = await repo().staff();
   const me = staff.find((s) => s.id === staffId);
@@ -1202,6 +1219,7 @@ export async function enrollHousehold(fd: FormData) {
 }
 
 export async function resetDemo() {
+  if (await refuseDemoAction("resetDemo")) return;
   await repo().reset();
   await repo().audit({ actor: "system", action: "demo.reset" });
   revalidateAll();

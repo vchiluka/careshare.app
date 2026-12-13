@@ -1,4 +1,5 @@
 import type { IdentityProvider, IdentityProviderId } from "./types";
+import { isProduction } from "@/lib/env";
 import { createMockIdentityProvider } from "./mock";
 import { createOidcIdentityProvider } from "./oidc";
 
@@ -11,6 +12,8 @@ export type * from "./types";
 export function identityMode(id: IdentityProviderId): "mock" | "live" {
   const v = (id === "idme" ? process.env.IDENTITY_IDME : process.env.IDENTITY_CLEAR) ?? "mock";
   if (v !== "mock" && v !== "live") throw new Error(`IDENTITY_${id.toUpperCase()} must be mock or live, got "${v}".`);
+  // The mock verifies anyone who presses a button. It cannot stand in for proofing where records are real.
+  if (v === "mock" && isProduction()) throw new Error(`IDENTITY_${id.toUpperCase()} is mock; production requires live.`);
   return v;
 }
 
