@@ -25,11 +25,54 @@ system is retired.
 | Each row carries a hash of the row before it, per tenant, so an altered or missing row is detectable | `src/lib/db/audit-hash.ts`, written by `store/postgres.ts` | in place |
 | The chain is recomputed every night; a failure fails the workflow and notifies the owner | `npm run audit:verify`, `.github/workflows/audit-verify.yml` | in place; runs once the production secret is set |
 | Encryption at rest and in transit | Neon project `careshare-prod` (HIPAA enabled, under BAA) | owner to file the countersigned BAA in `docs/evidence/` |
-| A copy outside the database, so losing the Neon project does not lose the trail | monthly export to write-once storage | **open: destination not yet chosen** |
-| The application connects with a role that can insert into `audit.events` but nothing else there | separate database role | open: follows the export decision |
+| A copy outside the database, so losing the Neon project does not lose the trail | monthly export to an S3 bucket under Object Lock, compliance mode, retained six years past the end of the month (`npm run audit:export`, `.github/workflows/audit-export.yml`) | built; runs once the bucket and role exist (setup below) |
+| The application connects with a role that cannot change the schema, so it cannot drop the append-only rules | separate database role | open: next change |
 
 Neon's own point-in-time restore covers 30 days. It protects against a bad release, not against six
 years; that is what the outside copy is for.
+
+## The outside copy
+
+On the 2nd of each month a workflow verifies the whole chain, writes the previous month's events to
+`audit/YYYY-MM/audit-events-YYYY-MM.ndjson.gz` with a manifest beside it (event counts, id range and
+first and last hash per tenant, sha256 of the body), and uploads both under Object Lock. In compliance
+mode nobody, including the AWS account root, can delete or shorten the retention of a sealed object
+before its date. A month is exported only once it is over, and an object that exists is never
+overwritten. Each month's manifest chains from the previous month's last hash, so the files can be
+checked end to end without the database.
+
+The export, like the trail, holds no clinical content. It still sits under the AWS BAA.
+
+### One-time setup (owner)
+
+1. In the AWS account for Vivid Solutions, accept the AWS Business Associate Addendum in AWS Artifact
+   and save a copy in `docs/evidence/`.
+2. Create the bucket. Object Lock can only be turned on at creation:
+
+   ```
+   aws s3api create-bucket --bucket <bucket-name> --region us-east-1 --object-lock-enabled-for-bucket
+   aws s3api put-public-access-block --bucket <bucket-name> --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+   ```
+
+   Creating it this way also turns on versioning. New buckets encrypt at rest by default.
+3. Add GitHub as an OIDC identity provider in IAM (`https://token.actions.githubusercontent.com`,
+   audience `sts.amazonaws.com`) and create a role the workflow can assume. Trust only this
+   repository's `production` environment:
+
+   ```
+   "Condition": { "StringEquals": {
+     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+     "token.actions.githubusercontent.com:sub": "repo:vchiluka/careshare.app:environment:production" } }
+   ```
+
+   Permissions, on this bucket only: `s3:ListBucket` on the bucket; `s3:PutObject`,
+   `s3:PutObjectRetention` and `s3:GetObject` on `audit/*`. No delete permission.
+4. In GitHub, on the `production` environment, set three variables (not secrets; none is sensitive):
+   `AWS_AUDIT_EXPORT_BUCKET`, `AWS_AUDIT_EXPORT_ROLE_ARN`, `AWS_AUDIT_EXPORT_REGION`.
+5. Run the `audit-export` workflow by hand once for a finished month and confirm the log shows
+   `"mode": "COMPLIANCE"` and the retain-until date. Record the run in `docs/evidence/`.
+
+Until step 4 is done the workflow skips and says so.
 
 ## If the verifier fails
 

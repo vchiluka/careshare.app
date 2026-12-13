@@ -128,7 +128,9 @@ so the public test build keeps its walkthrough. `src/lib/__tests__/production-gu
 
 Kept six years, append-only, hash-chained; policy in `docs/policies/audit-retention.md`.
 `audit-verify.yml` recomputes the chain nightly against production; run `npm run audit:verify` by hand
-with `DATABASE_URL_UNPOOLED` set to check any database.
+with `DATABASE_URL_UNPOOLED` set to check any database. `audit-export.yml` seals each finished month into
+the S3 bucket under Object Lock on the 2nd; the policy has the one-time AWS setup. To look at an export
+locally: `npm run audit:export -- --period YYYY-MM --out /tmp/x --allow-open-period`.
 
 ## Logs
 

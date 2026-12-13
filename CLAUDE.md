@@ -41,7 +41,7 @@ A Next.js 16 app with two faces over one household record: CareShare Caregiver (
 
 ```
 npm run dev   npm test   npm run test:db   npm run lint   npm run typecheck   npm run build   npm run seed
-npm run db:migrate [-- --status | --down NNNN]   npm run db:seed [-- --reset]   npm run audit:verify
+npm run db:migrate [-- --status | --down NNNN]   npm run db:seed [-- --reset]   npm run audit:verify   npm run audit:export [-- --period YYYY-MM]
 ```
 
 Before committing: `npm test && npm run lint && npm run typecheck && npm run build` must pass, and `npm run test:db` when the store or a migration changed. CI runs all of them plus a dependency audit and a secret scan on every pull request.
