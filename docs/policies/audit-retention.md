@@ -47,6 +47,10 @@ The export, like the trail, holds no clinical content. It still sits under the A
 
 1. In the AWS account for Vivid Solutions, accept the AWS Business Associate Addendum in AWS Artifact
    and save a copy in `docs/evidence/`.
+Steps 2 to 4 are scripted: `bash scripts/aws/setup-audit-export.sh <bucket-name> [region] [aws-profile]`
+shows the account, asks before changing anything, and prints the three values for step 4. What it
+does, if you prefer to do it by hand:
+
 2. Create the bucket. Object Lock can only be turned on at creation:
 
    ```
