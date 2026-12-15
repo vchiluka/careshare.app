@@ -29,7 +29,7 @@ jobs:
     env:
       # None of these is a secret. The defaults are what scripts/aws/setup-audit-export.sh created;
       # a variable of the same name on the production environment overrides them.
-      BUCKET: ${{ vars.AWS_AUDIT_EXPORT_BUCKET || 'careshare-cli' }}
+      BUCKET: ${{ vars.AWS_AUDIT_EXPORT_BUCKET || 'vivid-careshare-audit-prod' }}
       ROLE_ARN: ${{ vars.AWS_AUDIT_EXPORT_ROLE_ARN || 'arn:aws:iam::797671033836:role/careshare-audit-export' }}
       AWS_REGION: ${{ vars.AWS_AUDIT_EXPORT_REGION || 'us-east-1' }}
       PERIOD_INPUT: ${{ inputs.period }}
