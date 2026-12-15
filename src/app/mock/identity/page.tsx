@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { demoAllowed } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +9,7 @@ export const dynamic = "force-dynamic";
  * the authorize URL points at CLEAR or ID.me, and they redirect back to the same callback.
  */
 export default async function MockIdentity({ searchParams }: PageProps<"/mock/identity">) {
+  if (!demoAllowed()) notFound();
   const sp = await searchParams;
   const state = String(sp.state ?? "");
   const brand = sp.brand === "clear" ? "CLEAR" : "ID.me";

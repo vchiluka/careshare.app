@@ -62,7 +62,9 @@ runs the migrations. The app never runs DDL, so without the GitHub secret the pr
 3. Release: open a pull request from `main` to `production`, get the owner's approval, merge.
    `release.yml` migrates production. Vercel builds the production deployment and, because
    auto-assign of production domains is off, waits.
-4. Smoke test the generated deployment URL: `/api/health` is `ok: true`, `/care` and `/clinic` render,
+4. Smoke test the generated deployment URL: `/api/health` is `ok: true` and `demo: false` (if `demo`
+   is `true`, `CARESHARE_ENV=production` is missing: stop, do not promote), `/care` and
+   `/clinic/sign-in` list no people, `/care` and `/clinic` render,
    one authenticated round trip on staging earlier in the day. Then click **Promote to Production** in
    Vercel. Record the deployment id and schema version in the release PR.
 
@@ -112,6 +114,28 @@ and start `npm run dev` with the same `DATABASE_URL`.
   the branch; rerun it. The app serves again on its own once the schema is current.
 - `store unavailable`: `DATABASE_URL` missing or wrong for that environment, or Neon is suspended.
   Check Vercel environment variables for the right target and the Neon console for the project.
+
+## What production switches off
+
+`CARESHARE_ENV=production` (set only on the production deployment) turns off everything that exists
+for the synthetic walkthrough: the caregiver and staff pickers (the pages hide them and the actions
+refuse and audit `demo.refused`), `Reset demo data`, the stand-in vendor pages under `/mock`, the mock
+identity and Medicare adapters (`IDENTITY_*` and `BLUEBUTTON_ADAPTER` must be `live`), and the demo
+clock (`DEMO_AS_OF` and the seed date are ignored; today is today). It is not keyed on `VERCEL_ENV`,
+so the public test build keeps its walkthrough. `src/lib/__tests__/production-guards.test.ts` pins this.
+
+## Audit trail
+
+Kept six years, append-only, hash-chained; policy in `docs/policies/audit-retention.md`.
+`audit-verify.yml` recomputes the chain nightly against production; run `npm run audit:verify` by hand
+with `DATABASE_URL_UNPOOLED` set to check any database. `audit-export.yml` seals each finished month into
+the S3 bucket under Object Lock on the 2nd; the policy has the one-time AWS setup. To look at an export
+locally: `npm run audit:export -- --period YYYY-MM --out /tmp/x --allow-open-period`.
+
+## Logs
+
+`src/lib/log.ts` is the only writer to the console: one JSON line per event, ids and counts only.
+Uncaught server errors are logged by `src/instrumentation.ts` with the route and Next's digest.
 
 ## Key rotation
 
