@@ -71,7 +71,7 @@ does, if you prefer to do it by hand:
 
    Permissions, on this bucket only: `s3:ListBucket` on the bucket; `s3:PutObject`,
    `s3:PutObjectRetention` and `s3:GetObject` on `audit/*`. No delete permission.
-4. Tell the workflow where to upload. Done 2026-12-14: the bucket (`careshare-cli`, `us-east-1`) and
+4. Tell the workflow where to upload. Done 2026-12-15: the bucket (`vivid-careshare-audit-prod`, `us-east-1`) and
    the role (`careshare-audit-export`) are the defaults in `.github/workflows/audit-export.yml`. None
    is a secret. To point somewhere else, set `AWS_AUDIT_EXPORT_BUCKET`, `AWS_AUDIT_EXPORT_ROLE_ARN`
    and `AWS_AUDIT_EXPORT_REGION` as variables on the GitHub `production` environment; they override.
