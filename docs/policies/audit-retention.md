@@ -25,7 +25,7 @@ system is retired.
 | Each row carries a hash of the row before it, per tenant, so an altered or missing row is detectable | `src/lib/db/audit-hash.ts`, written by `store/postgres.ts` | in place |
 | The chain is recomputed every night; a failure fails the workflow and notifies the owner | `npm run audit:verify`, `.github/workflows/audit-verify.yml` | in place; runs once the production secret is set |
 | Encryption at rest and in transit | Neon project `careshare-prod` (HIPAA enabled, under BAA) | owner to file the countersigned BAA in `docs/evidence/` |
-| A copy outside the database, so losing the Neon project does not lose the trail | monthly export to an S3 bucket under Object Lock, compliance mode, retained six years past the end of the month (`npm run audit:export`, `.github/workflows/audit-export.yml`) | built; runs once the bucket and role exist (setup below) |
+| A copy outside the database, so losing the Neon project does not lose the trail | monthly export to an S3 bucket under Object Lock, compliance mode, retained six years past the end of the month (`npm run audit:export`, `.github/workflows/audit-export.yml`) | built; bucket and role created 2026-12-14; first run follows the production database secret |
 | The application connects with a role that cannot change the schema, so it cannot drop the append-only rules | separate database role | open: next change |
 
 Neon's own point-in-time restore covers 30 days. It protects against a bad release, not against six
@@ -71,12 +71,14 @@ does, if you prefer to do it by hand:
 
    Permissions, on this bucket only: `s3:ListBucket` on the bucket; `s3:PutObject`,
    `s3:PutObjectRetention` and `s3:GetObject` on `audit/*`. No delete permission.
-4. In GitHub, on the `production` environment, set three variables (not secrets; none is sensitive):
-   `AWS_AUDIT_EXPORT_BUCKET`, `AWS_AUDIT_EXPORT_ROLE_ARN`, `AWS_AUDIT_EXPORT_REGION`.
+4. Tell the workflow where to upload. Done 2026-12-14: the bucket (`careshare-cli`, `us-east-1`) and
+   the role (`careshare-audit-export`) are the defaults in `.github/workflows/audit-export.yml`. None
+   is a secret. To point somewhere else, set `AWS_AUDIT_EXPORT_BUCKET`, `AWS_AUDIT_EXPORT_ROLE_ARN`
+   and `AWS_AUDIT_EXPORT_REGION` as variables on the GitHub `production` environment; they override.
 5. Run the `audit-export` workflow by hand once for a finished month and confirm the log shows
    `"mode": "COMPLIANCE"` and the retain-until date. Record the run in `docs/evidence/`.
 
-Until step 4 is done the workflow skips and says so.
+Until the production database secret exists the workflow skips and says so.
 
 ## If the verifier fails
 

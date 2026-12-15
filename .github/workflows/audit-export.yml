@@ -1,8 +1,8 @@
 # Monthly: copy last month's audit events out of the production database into an S3 bucket under
 # Object Lock (compliance mode, six years), so losing the database does not lose the trail
 # (docs/policies/audit-retention.md). GitHub signs in to AWS with a short-lived OIDC token; there
-# are no AWS keys in this repository, in Vercel, or in the application. Skips until the bucket,
-# the role and the production database secret exist.
+# are no AWS keys in this repository, in Vercel, or in the application. Skips until the production
+# database secret exists.
 name: audit-export
 
 on:
@@ -27,9 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      BUCKET: ${{ vars.AWS_AUDIT_EXPORT_BUCKET }}
-      ROLE_ARN: ${{ vars.AWS_AUDIT_EXPORT_ROLE_ARN }}
-      AWS_REGION: ${{ vars.AWS_AUDIT_EXPORT_REGION }}
+      # None of these is a secret. The defaults are what scripts/aws/setup-audit-export.sh created;
+      # a variable of the same name on the production environment overrides them.
+      BUCKET: ${{ vars.AWS_AUDIT_EXPORT_BUCKET || 'careshare-cli' }}
+      ROLE_ARN: ${{ vars.AWS_AUDIT_EXPORT_ROLE_ARN || 'arn:aws:iam::797671033836:role/careshare-audit-export' }}
+      AWS_REGION: ${{ vars.AWS_AUDIT_EXPORT_REGION || 'us-east-1' }}
       PERIOD_INPUT: ${{ inputs.period }}
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +40,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Skip until the bucket, role and production database secret exist
+      - name: Skip until the production database secret exists
         id: gate
         run: |
           if [ -z "${{ secrets.DATABASE_URL_PROD_UNPOOLED }}" ] || [ -z "$BUCKET" ] || [ -z "$ROLE_ARN" ] || [ -z "$AWS_REGION" ]; then
@@ -61,8 +63,8 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: ${{ vars.AWS_AUDIT_EXPORT_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_AUDIT_EXPORT_REGION }}
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
       - name: Upload under Object Lock (never overwrites)
         if: steps.gate.outputs.skip != 'true'
         env:
