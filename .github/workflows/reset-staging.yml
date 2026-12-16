@@ -1,0 +1,43 @@
+# Manual: put the staging database back to the synthetic seed (docs/RUNBOOK.md, "Reset staging").
+# Documents are replaced; the audit trail is kept and gains a store.reseeded event. Staging only:
+# it uses the staging secret, and the seed script itself refuses when CARESHARE_ENV=production.
+name: reset-staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "reset staging" to replace all staging data with the seed'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-staging
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Confirm
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "reset staging" ]; then echo 'Not confirmed. Type exactly: reset staging'; exit 1; fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply any pending migration first
+        run: npm run db:migrate
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_STAGING_UNPOOLED }}
+      - name: Replace staging data with the seed
+        run: npm run db:seed -- --reset
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_STAGING_UNPOOLED }}
