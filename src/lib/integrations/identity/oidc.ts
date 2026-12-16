@@ -28,6 +28,7 @@
  * provider's subject id, not token contents.
  */
 
+import { log } from "@/lib/log";
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTPayload } from "jose";
 import { pkcePair, randomToken } from "../crypto";
 import type { CompleteProofingInput, CompleteProofingResult, IdentityProvider, IdentityProviderId, StartProofingInput, StartProofingResult } from "./types";
@@ -248,6 +249,13 @@ export function createOidcIdentityProvider(id: IdentityProviderId): IdentityProv
         const r = await jwtVerify(tokens.id_token, jwks(d.jwks_uri), { issuer, audience: cfg.clientId, clockTolerance: 60 });
         claims = r.payload;
       } catch (e) {
+        // An issuer mismatch is a configuration error, and neither value is sensitive: say both, so
+        // the fix is a look at <P>_ISSUER rather than a guess. The check itself is never relaxed.
+        if ((e as { claim?: string }).claim === "iss") {
+          const got = String(decodeJwt(tokens.id_token).iss ?? "(none)");
+          log.warn("identity.issuer_mismatch", { provider: id, expected: d.issuer, got });
+          return { ok: false, failureReason: `ID token did not verify: issuer is "${got}", expected "${d.issuer}". Set ${id.toUpperCase()}_ISSUER to match the environment the client was created in.` };
+        }
         return { ok: false, failureReason: `ID token did not verify: ${(e as Error).message}` };
       }
       if (session.nonce && claims.nonce !== session.nonce) return { ok: false, failureReason: "Nonce mismatch." };
