@@ -89,8 +89,10 @@ still reads. That is what lets the migration job and the Vercel deploy run in ei
 
 ## Reset staging
 
-`npm run db:seed -- --reset` with `DATABASE_URL_UNPOOLED` set to the staging direct string (from a
-developer machine or a manual workflow run). Documents are replaced; the audit trail is kept and gains
+GitHub → Actions → `reset-staging` → Run workflow, and type `reset staging` to confirm. It runs
+`npm run db:seed -- --reset` against the staging database. The same command works from a developer
+machine with `DATABASE_URL_UNPOOLED` set to the staging direct string. The **Reset demo data** button on
+the Clinic Console home page does the same from inside the app. Documents are replaced; the audit trail is kept and gains
 a `store.reseeded` event.
 
 ## Local Postgres for tests
