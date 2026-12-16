@@ -20,7 +20,7 @@ async function setup(tokenIssuer: string, configuredIssuer: string, jwksUri: str
   });
 }
 
-const session: ProofingSession = { provider: "clear", state: "st", nonce: "n1", codeVerifier: "v", subject: { kind: "caregiver", id: "cg_1" } as ProofingSession["subject"], returnUrl: "/care/home", startedAt: new Date().toISOString() };
+const session: ProofingSession = { provider: "clear", state: "st", nonce: "n1", codeVerifier: "v", subject: { kind: "caregiver", caregiverId: "cg_1", householdId: "hh_1" }, returnUrl: "/care/home", startedAt: new Date().toISOString() };
 
 describe("OIDC issuer check", () => {
   beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => {}));
