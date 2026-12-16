@@ -1,0 +1,85 @@
+# Monthly: copy last month's audit events out of the production database into an S3 bucket under
+# Object Lock (compliance mode, six years), so losing the database does not lose the trail
+# (docs/policies/audit-retention.md). GitHub signs in to AWS with a short-lived OIDC token; there
+# are no AWS keys in this repository, in Vercel, or in the application. Skips until the production
+# database secret exists.
+name: audit-export
+
+on:
+  schedule:
+    - cron: "41 7 2 * *" # the 2nd of each month, 07:41 UTC
+  workflow_dispatch:
+    inputs:
+      period:
+        description: "Month to export, YYYY-MM (default: last month). Must be over."
+        required: false
+
+permissions:
+  contents: read
+  id-token: write # for the AWS OIDC sign-in
+
+concurrency:
+  group: audit-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      # None of these is a secret. The defaults are what scripts/aws/setup-audit-export.sh created;
+      # a variable of the same name on the production environment overrides them.
+      BUCKET: ${{ vars.AWS_AUDIT_EXPORT_BUCKET || 'vivid-careshare-audit-prod' }}
+      ROLE_ARN: ${{ vars.AWS_AUDIT_EXPORT_ROLE_ARN || 'arn:aws:iam::797671033836:role/careshare-audit-export' }}
+      AWS_REGION: ${{ vars.AWS_AUDIT_EXPORT_REGION || 'us-east-1' }}
+      PERIOD_INPUT: ${{ inputs.period }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Skip until the production database secret exists
+        id: gate
+        run: |
+          if [ -z "${{ secrets.DATABASE_URL_PROD_UNPOOLED }}" ] || [ -z "$BUCKET" ] || [ -z "$ROLE_ARN" ] || [ -z "$AWS_REGION" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Not configured yet (DATABASE_URL_PROD_UNPOOLED, AWS_AUDIT_EXPORT_BUCKET, AWS_AUDIT_EXPORT_ROLE_ARN, AWS_AUDIT_EXPORT_REGION); nothing exported"
+          fi
+      - name: Verify the whole chain first
+        if: steps.gate.outputs.skip != 'true'
+        run: npm run audit:verify
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_PROD_UNPOOLED }}
+      - name: Write the export files
+        if: steps.gate.outputs.skip != 'true'
+        id: export
+        run: |
+          if [ -n "$PERIOD_INPUT" ]; then npm run audit:export -- --period "$PERIOD_INPUT" --out out; else npm run audit:export -- --out out; fi
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_PROD_UNPOOLED }}
+      - name: Sign in to AWS (OIDC, short-lived)
+        if: steps.gate.outputs.skip != 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Upload under Object Lock (never overwrites)
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          PERIOD: ${{ steps.export.outputs.period }}
+          RETAIN_UNTIL: ${{ steps.export.outputs.retain_until }}
+        run: |
+          set -euo pipefail
+          for f in "audit-events-$PERIOD.ndjson.gz" "audit-events-$PERIOD.manifest.json"; do
+            key="audit/$PERIOD/$f"
+            if aws s3api head-object --bucket "$BUCKET" --key "$key" >/dev/null 2>&1; then
+              echo "$key already sealed; leaving it"
+              continue
+            fi
+            aws s3api put-object --bucket "$BUCKET" --key "$key" --body "out/$f" \
+              --checksum-algorithm SHA256 --if-none-match '*' \
+              --object-lock-mode COMPLIANCE --object-lock-retain-until-date "$RETAIN_UNTIL" >/dev/null
+            aws s3api head-object --bucket "$BUCKET" --key "$key" --query '{mode:ObjectLockMode,until:ObjectLockRetainUntilDate,bytes:ContentLength}' --output json
+          done

@@ -1,0 +1,33 @@
+# Nightly: recompute the audit hash chain for every tenant in production and fail loudly if a row
+# was altered or removed (docs/policies/audit-retention.md). Read-only. Skips until the production
+# database secret exists.
+name: audit-verify
+
+on:
+  schedule:
+    - cron: "17 7 * * *" # 07:17 UTC, after the US night
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Skip until the production database secret exists
+        id: gate
+        run: |
+          if [ -z "${{ secrets.DATABASE_URL_PROD_UNPOOLED }}" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "DATABASE_URL_PROD_UNPOOLED not set; nothing to verify yet"; fi
+      - name: Verify the audit chain
+        if: steps.gate.outputs.skip != 'true'
+        run: npm run audit:verify
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_PROD_UNPOOLED }}

@@ -1,3 +1,4 @@
+import { clockDate } from "@/lib/env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { AuditEntry, CaregiverAccount, Household, SeedData, StaffUser } from "@/lib/domain/types";
@@ -40,7 +41,7 @@ export function createMemoryRepository(): Repository {
   return {
     driver: "memory",
     async asOf() {
-      return process.env.DEMO_AS_OF ?? state().seed.asOf ?? new Date().toISOString().slice(0, 10);
+      return clockDate(state().seed.asOf);
     },
     async localities() {
       return state().seed.localities;
@@ -106,6 +107,9 @@ export function createMemoryRepository(): Repository {
     },
     async reset() {
       g.__careshareStore = fresh();
+    },
+    async health() {
+      return { driver: "memory" as const, ok: true, pendingMigrations: [] };
     },
   };
 }

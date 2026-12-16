@@ -1,3 +1,4 @@
+import { isProduction } from "@/lib/env";
 import type { CaregiverAccount, Household } from "@/lib/domain/types";
 import { careTerm } from "@/lib/domain/care-terms";
 import { randomToken } from "../crypto";
@@ -113,6 +114,8 @@ export function createMockBlueButtonAdapter(r: MockResolvers): BlueButtonAdapter
 export function blueButtonMode(): "mock" | "live" {
   const v = process.env.BLUEBUTTON_ADAPTER ?? "mock";
   if (v !== "mock" && v !== "live") throw new Error(`BLUEBUTTON_ADAPTER must be mock or live, got "${v}".`);
+  // The mock returns synthetic claims; they must never be written onto a real household.
+  if (v === "mock" && isProduction()) throw new Error("BLUEBUTTON_ADAPTER is mock; production requires live.");
   return v;
 }
 
